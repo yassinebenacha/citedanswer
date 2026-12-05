@@ -1,0 +1,25 @@
+import re
+import unicodedata
+
+_TOKEN = re.compile(r"\w+", re.UNICODE)
+
+STOPWORDS = frozenset(
+    "a an and are as at be by for from has have in is it its of on or that the to was were will with "
+    "le la les un une des du de et en est que qui dans pour sur au aux ce cette ou "
+    "el los las y es por con para".split()
+)
+
+
+def normalize(s: str) -> str:
+    """Lowercase and strip accents so 'Résumé' matches 'resume'."""
+    s = unicodedata.normalize("NFKD", s.lower())
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+def tokenize(s: str) -> list[str]:
+    return [t for t in _TOKEN.findall(normalize(s)) if t not in STOPWORDS]
+
+
+def split_sentences(s: str) -> list[str]:
+    parts = re.split(r"(?<=[.!?])\s+|\n{2,}", s.strip())
+    return [p.strip() for p in parts if p.strip()]

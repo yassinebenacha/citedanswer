@@ -1,0 +1,92 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from groundedrag.api import create_app
+from groundedrag.bm25 import BM25
+from groundedrag.chunking import chunk_text
+from groundedrag.evaluate import evaluate
+from groundedrag.llm import LLM, NO_ANSWER, extractive_answer
+from groundedrag.store import Store
+from groundedrag.text import tokenize
+
+
+def test_tokenize_strips_accents_and_stopwords():
+    assert tokenize("Le Résumé of the Café") == ["resume", "cafe"]
+
+
+def test_chunk_overlap_and_bounds():
+    text = " ".join(str(i) for i in range(100))
+    chunks = chunk_text("d", text, size=40, overlap=10)
+    assert chunks[0].text.split()[30:] == chunks[1].text.split()[:10]
+    assert chunks[-1].text.split()[-1] == "99"
+    assert chunk_text("d", "   ") == []
+    with pytest.raises(ValueError):
+        chunk_text("d", "a b", size=5, overlap=5)
+
+
+def test_bm25_ranks_relevant_first():
+    idx = BM25(["cats purr softly", "dogs bark loudly", "stock market news"])
+    s = idx.scores("why do dogs bark")
+    assert s.index(max(s)) == 1
+    assert idx.scores("zzz") == [0.0, 0.0, 0.0]
+
+
+def _store():
+    s = Store()
+    s.add("refunds", "Refunds are issued within 5 business days to the original payment method.")
+    s.add("shipping", "Standard shipping takes 2 to 4 days. Orders above 500 DH ship free.")
+    return s
+
+
+def test_store_search_and_remove():
+    s = _store()
+    assert s.search("free shipping")[0].chunk.doc_id == "shipping"
+    assert s.remove("shipping") and not s.remove("shipping")
+    assert s.search("free shipping") == []
+
+
+def test_extractive_answer_cites_source():
+    hits = _store().search("when are refunds issued")
+    ans = extractive_answer("when are refunds issued", hits)
+    assert "5 business days" in ans and "[1]" in ans
+
+
+def client():
+    return TestClient(create_app(_store(), LLM(None, None, None)))
+
+
+def test_api_grounded_answer_has_sources():
+    r = client().post("/query", json={"question": "Is shipping free above 500 DH?"}).json()
+    assert r["grounded"] and r["sources"][0]["doc_id"] == "shipping"
+
+
+def test_api_refuses_when_not_in_docs():
+    r = client().post("/query", json={"question": "What is the capital of Peru?"}).json()
+    assert r == {"answer": NO_ANSWER, "grounded": False, "sources": []}
+
+
+def test_api_add_delete_and_validation():
+    c = client()
+    assert c.post("/documents", json={"id": "x", "text": "Opening hours are 9 to 5."}).json()["chunks"] == 1
+    assert c.delete("/documents/x").status_code == 200
+    assert c.delete("/documents/x").status_code == 404
+    assert c.post("/query", json={"question": ""}).status_code == 422
+    assert c.get("/health").json()["llm"] is False
+
+
+def test_llm_backend_error_gives_502(monkeypatch):
+    import groundedrag.llm as m
+
+    def boom(*a, **k):
+        raise m.httpx.ConnectError("down")
+
+    monkeypatch.setattr(m.httpx, "post", boom)
+    c = TestClient(create_app(_store(), LLM("http://x/v1", "k", "m")))
+    assert c.post("/query", json={"question": "free shipping"}).status_code == 502
+
+
+def test_evaluate_metrics():
+    r = evaluate(_store(), [{"question": "free shipping", "doc": "shipping"},
+                            {"question": "refunds days", "doc": "refunds"},
+                            {"question": "free shipping", "doc": "refunds"}], k=1)
+    assert r["hit@1"] == pytest.approx(2 / 3)

@@ -1,0 +1,73 @@
+# groundedrag
+
+A small FastAPI service that answers questions **only from documents you give it** and cites the passages it used. If the answer is not in the documents, it says so instead of guessing.
+
+It is deliberately simple: pure-Python BM25 retrieval, in-memory store, no vector database, no GPU, no API key required. Plug in any OpenAI-compatible LLM endpoint when you want fluent answers; without one it falls back to an extractive answer (the best matching sentences, tagged with their source).
+
+## Why
+
+Many small teams (shops, clinics, NGOs) want a "chat with our docs" endpoint but not the cost or complexity of a full RAG stack. This is a readable baseline (about 300 lines) that you can run, test and extend.
+
+## Features
+
+- `POST /documents`: add a text document (chunked with overlap)
+- `POST /query`: grounded answer + numbered sources with scores
+- Refuses to answer when retrieval finds nothing relevant (`grounded: false`)
+- Accent-insensitive tokenizer, with basic English/French/Spanish stopwords
+- Works with any OpenAI-compatible `/chat/completions` server (OpenAI, Groq, Ollama, vLLM, ...)
+- Retrieval evaluation CLI (hit@k and MRR) so you can measure changes instead of guessing
+- Tests (pytest) and CI
+
+## Quick start
+
+```bash
+git clone https://github.com/yassinebenacha/groundedrag
+cd groundedrag
+pip install -e ".[dev]"
+pytest -q
+uvicorn groundedrag.api:app --reload
+```
+
+```bash
+curl -X POST localhost:8000/documents -H 'content-type: application/json' \
+  -d '{"id":"shipping","text":"Standard shipping takes 2 to 4 days. Orders above 500 DH ship free."}'
+
+curl -X POST localhost:8000/query -H 'content-type: application/json' \
+  -d '{"question":"Is shipping free?"}'
+```
+
+Optional LLM (any OpenAI-compatible server):
+
+```bash
+export GROUNDEDRAG_LLM_BASE_URL=https://api.groq.com/openai/v1
+export GROUNDEDRAG_LLM_API_KEY=...        # never commit this
+export GROUNDEDRAG_LLM_MODEL=<model name>
+```
+
+Docker: `docker build -t groundedrag . && docker run -p 8000:8000 groundedrag`
+
+## Measure retrieval
+
+```bash
+python -m groundedrag.evaluate examples/docs examples/questions.jsonl -k 1
+```
+
+The included example is a 3-document, 4-question smoke test (it scores 1.0). It proves the pipeline works, not that retrieval is good on your data. Write questions for your own documents.
+
+## Limitations (honest list)
+
+- In-memory only: documents are lost on restart. No auth, no rate limiting. Put it behind a gateway before exposing it.
+- BM25 is lexical: it will miss paraphrases that share no words with the document. Embedding-based retrieval is the natural next step.
+- Index is rebuilt on every document change; fine for thousands of chunks, not millions.
+- With an LLM, "cite your sources" is a prompt instruction. The model can still cite wrongly; the returned `sources` list is what was actually retrieved.
+
+## Roadmap / good first issues
+
+- Persistence (SQLite) and file upload (PDF, DOCX)
+- Optional embedding retriever and hybrid ranking
+- Streaming answers
+- More stopword lists and a Darija/Arabic tokenizer
+
+## License
+
+MIT. Contributions welcome, see issues.

@@ -1,0 +1,60 @@
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from . import __version__
+from .llm import LLM, NO_ANSWER
+from .store import Store
+
+
+class DocIn(BaseModel):
+    id: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1)
+
+
+class QueryIn(BaseModel):
+    question: str = Field(min_length=1)
+    k: int = Field(default=4, ge=1, le=20)
+
+
+def create_app(store: Store | None = None, llm: LLM | None = None, min_score: float = 0.5) -> FastAPI:
+    app = FastAPI(title="groundedrag", version=__version__)
+    store = store or Store()
+    llm = llm or LLM.from_env()
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "documents": len(store.docs), "llm": llm.enabled}
+
+    @app.post("/documents")
+    def add_document(doc: DocIn):
+        return {"id": doc.id, "chunks": store.add(doc.id, doc.text)}
+
+    @app.delete("/documents/{doc_id}")
+    def delete_document(doc_id: str):
+        if not store.remove(doc_id):
+            raise HTTPException(404, "unknown document")
+        return {"deleted": doc_id}
+
+    @app.post("/query")
+    def query(q: QueryIn):
+        hits = [h for h in store.search(q.question, q.k) if h.score >= min_score]
+        if not hits:
+            return {"answer": NO_ANSWER, "grounded": False, "sources": []}
+        try:
+            answer = llm.answer(q.question, hits)
+        except Exception as e:  # LLM down: degrade to extractive instead of failing
+            raise HTTPException(502, f"LLM backend error: {type(e).__name__}") from e
+        return {
+            "answer": answer,
+            "grounded": answer != NO_ANSWER,
+            "sources": [
+                {"n": i, "chunk_id": h.chunk.chunk_id, "doc_id": h.chunk.doc_id,
+                 "score": round(h.score, 3), "text": h.chunk.text}
+                for i, h in enumerate(hits, 1)
+            ],
+        }
+
+    return app
+
+
+app = create_app()
