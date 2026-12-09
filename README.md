@@ -57,7 +57,8 @@ The included example is a 3-document, 4-question smoke test (it scores 1.0). It 
 ## Limitations (honest list)
 
 - In-memory only: documents are lost on restart. No auth, no rate limiting. Put it behind a gateway before exposing it.
-- BM25 is lexical: it will miss paraphrases that share no words with the document. Embedding-based retrieval is the natural next step.
+- BM25 is lexical: it will miss paraphrases that share no words with the document. A light plural pass ("refund" matches "refunds") is applied, but it is not a stemmer. Embedding-based retrieval is the natural next step.
+- Relevance cutoff is relative: hits must score at least 30% of the query's top score (`min_rel_score` in `create_app`). BM25 scores scale with corpus size, so an absolute floor would refuse correct answers on tiny corpora. A query sharing no words with any chunk still scores 0 and is refused.
 - Index is rebuilt on every document change; fine for thousands of chunks, not millions.
 - With an LLM, "cite your sources" is a prompt instruction. The model can still cite wrongly; the returned `sources` list is what was actually retrieved.
 

@@ -65,6 +65,23 @@ def test_api_refuses_when_not_in_docs():
     assert r == {"answer": NO_ANSWER, "grounded": False, "sources": []}
 
 
+def test_api_answers_single_document_corpus():
+    # regression: BM25 scores scale with corpus size, so a one-document corpus
+    # must not fall under a fixed relevance floor
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days to the original payment method.")
+    c = TestClient(create_app(store, LLM(None, None, None)))
+    r = c.post("/query", json={"question": "refunds"}).json()
+    assert r["grounded"] and r["sources"][0]["doc_id"] == "refunds"
+
+
+def test_singular_query_matches_plural_document():
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days.")
+    hits = store.search("refund", 3)
+    assert hits and hits[0].chunk.doc_id == "refunds"
+
+
 def test_api_add_delete_and_validation():
     c = client()
     assert c.post("/documents", json={"id": "x", "text": "Opening hours are 9 to 5."}).json()["chunks"] == 1

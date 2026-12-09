@@ -16,7 +16,14 @@ class QueryIn(BaseModel):
     k: int = Field(default=4, ge=1, le=20)
 
 
-def create_app(store: Store | None = None, llm: LLM | None = None, min_score: float = 0.5) -> FastAPI:
+def create_app(store: Store | None = None, llm: LLM | None = None, min_rel_score: float = 0.3) -> FastAPI:
+    """Build the app.
+
+    min_rel_score keeps hits within this fraction of the query's top score.
+    BM25 scores scale with corpus size, so a relative cutoff - not an absolute
+    floor - is what separates "some relevance" from "no overlap": a query that
+    shares no token with any chunk still scores 0 and is refused.
+    """
     app = FastAPI(title="groundedrag", version=__version__)
     store = store or Store()
     llm = llm or LLM.from_env()
@@ -37,7 +44,9 @@ def create_app(store: Store | None = None, llm: LLM | None = None, min_score: fl
 
     @app.post("/query")
     def query(q: QueryIn):
-        hits = [h for h in store.search(q.question, q.k) if h.score >= min_score]
+        all_hits = store.search(q.question, q.k)
+        top = all_hits[0].score if all_hits else 0.0
+        hits = [h for h in all_hits if h.score > 0 and h.score >= min_rel_score * top]
         if not hits:
             return {"answer": NO_ANSWER, "grounded": False, "sources": []}
         try:

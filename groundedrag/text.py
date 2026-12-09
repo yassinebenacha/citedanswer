@@ -16,8 +16,19 @@ def normalize(s: str) -> str:
     return "".join(c for c in s if not unicodedata.combining(c))
 
 
+def _stem(t: str) -> str:
+    """Light inflection: reduce a trailing plural -s so 'refund' matches 'refunds'.
+
+    Applied symmetrically at index and query time, so collisions only merge
+    singular/plural forms of the same word. Not a full stemmer.
+    """
+    if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
+        return t[:-1]
+    return t
+
+
 def tokenize(s: str) -> list[str]:
-    return [t for t in _TOKEN.findall(normalize(s)) if t not in STOPWORDS]
+    return [_stem(t) for t in _TOKEN.findall(normalize(s)) if t not in STOPWORDS]
 
 
 def split_sentences(s: str) -> list[str]:
