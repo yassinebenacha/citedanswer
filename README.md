@@ -54,6 +54,13 @@ python -m groundedrag.evaluate examples/docs examples/questions.jsonl -k 1
 
 The included example is a 3-document, 4-question smoke test (it scores 1.0). It proves the pipeline works, not that retrieval is good on your data. Write questions for your own documents.
 
+## Upgrading from 0.1.0
+
+`create_app(..., min_score=0.5)` became `create_app(..., min_rel_score=0.3)`:
+the old argument was an absolute BM25 floor, the new one is relative to the
+query's top score. Code that passes `min_score=` needs a rename (and a look at
+the value, since the meaning changed). See [CHANGELOG.md](CHANGELOG.md).
+
 ## Limitations (honest list)
 
 - In-memory only: documents are lost on restart. No auth, no rate limiting. Put it behind a gateway before exposing it.

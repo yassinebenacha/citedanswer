@@ -1,6 +1,6 @@
 [project]
 name = "groundedrag"
-version = "0.1.0"
+version = "0.2.0"
 description = "Small FastAPI RAG service that answers only from your documents and cites sources"
 readme = "README.md"
 license = { text = "MIT" }
