@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
@@ -30,7 +32,7 @@ def create_app(store: Store | None = None, llm: LLM | None = None,
     multi-part question still gets its second part answered from it. It only
     affects hits that already cleared min_rel_score.
     """
-    app = FastAPI(title="groundedrag", version=__version__)
+    app = FastAPI(title="citedanswer", version=__version__)
     store = store or Store()
     llm = llm or LLM.from_env()
 

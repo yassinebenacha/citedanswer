@@ -1,4 +1,4 @@
-# groundedrag
+# citedanswer
 
 A small FastAPI service that answers questions **only from documents you give it** and cites the passages it used. If the answer is not in the documents, it says so instead of guessing.
 
@@ -18,6 +18,16 @@ Many small teams (shops, clinics, NGOs) want a "chat with our docs" endpoint but
 - Retrieval evaluation CLI (hit@k and MRR) so you can measure changes instead of guessing
 - Tests (pytest) and CI
 
+## Install
+
+```bash
+pip install citedanswer
+```
+
+The distribution and the import are both `citedanswer`. The git repository is
+still named `groundedrag`: the project was renamed because PyPI already has an
+unrelated `groundedrag`.
+
 ## Quick start
 
 ```bash
@@ -25,7 +35,16 @@ git clone https://github.com/yassinebenacha/groundedrag
 cd groundedrag
 pip install -e ".[dev]"
 pytest -q
-uvicorn groundedrag.api:app --reload
+uvicorn citedanswer.api:app --reload
+```
+
+From Python:
+
+```python
+from citedanswer.api import create_app
+from citedanswer.store import Store
+
+app = create_app(Store())
 ```
 
 ```bash
@@ -39,20 +58,36 @@ curl -X POST localhost:8000/query -H 'content-type: application/json' \
 Optional LLM (any OpenAI-compatible server):
 
 ```bash
-export GROUNDEDRAG_LLM_BASE_URL=https://api.groq.com/openai/v1
-export GROUNDEDRAG_LLM_API_KEY=...        # never commit this
-export GROUNDEDRAG_LLM_MODEL=<model name>
+export CITEDANSWER_LLM_BASE_URL=https://api.groq.com/openai/v1
+export CITEDANSWER_LLM_API_KEY=...        # never commit this
+export CITEDANSWER_LLM_MODEL=<model name>
 ```
 
-Docker: `docker build -t groundedrag . && docker run -p 8000:8000 groundedrag`
+The pre-rename names (`GROUNDEDRAG_LLM_BASE_URL` and friends) still work as a
+fallback, so an existing deployment keeps running.
+
+Docker: `docker build -t citedanswer . && docker run -p 8000:8000 citedanswer`
 
 ## Measure retrieval
 
 ```bash
-python -m groundedrag.evaluate examples/docs examples/questions.jsonl -k 1
+python -m citedanswer.evaluate examples/docs examples/questions.jsonl -k 1
 ```
 
 The included example is a 3-document, 4-question smoke test (it scores 1.0). It proves the pipeline works, not that retrieval is good on your data. Write questions for your own documents.
+
+## Upgrading from 0.2.0
+
+The package was renamed from `groundedrag` to `citedanswer`. Change the import:
+
+```python
+from groundedrag.api import create_app   # before
+from citedanswer.api import create_app   # now
+```
+
+`GROUNDEDRAG_LLM_*` environment variables keep working as a fallback;
+`CITEDANSWER_LLM_*` is the new name. The GitHub repository is still called
+`groundedrag` for now.
 
 ## Upgrading from 0.1.0
 

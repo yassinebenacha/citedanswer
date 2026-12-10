@@ -1,17 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "groundedrag"
-version = "0.2.0"
+name = "citedanswer"
+version = "0.3.0"
 description = "Small FastAPI RAG service that answers only from your documents and cites sources"
 readme = "README.md"
-license = { text = "MIT" }
-requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "yassinebenacha" }]
+keywords = ["rag", "retrieval", "bm25", "citations", "fastapi", "llm"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Internet :: WWW/HTTP :: HTTP Servers",
+    "Topic :: Text Processing :: Indexing",
+]
 dependencies = ["fastapi>=0.100", "httpx>=0.24", "uvicorn>=0.23"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
 
+[project.urls]
+Repository = "https://github.com/yassinebenacha/groundedrag"
+Issues = "https://github.com/yassinebenacha/groundedrag/issues"
+Changelog = "https://github.com/yassinebenacha/groundedrag/blob/main/CHANGELOG.md"
+
 [tool.setuptools]
-packages = ["groundedrag"]
+packages = ["citedanswer"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

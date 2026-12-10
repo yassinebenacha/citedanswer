@@ -1,13 +1,13 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from groundedrag.api import create_app
-from groundedrag.bm25 import BM25
-from groundedrag.chunking import chunk_text
-from groundedrag.evaluate import evaluate
-from groundedrag.llm import LLM, NO_ANSWER, extractive_answer
-from groundedrag.store import Store
-from groundedrag.text import tokenize
+from citedanswer.api import create_app
+from citedanswer.bm25 import BM25
+from citedanswer.chunking import chunk_text
+from citedanswer.evaluate import evaluate
+from citedanswer.llm import LLM, NO_ANSWER, extractive_answer
+from citedanswer.store import Store
+from citedanswer.text import tokenize
 
 
 def test_tokenize_strips_accents_and_stopwords():
@@ -92,7 +92,7 @@ def test_api_add_delete_and_validation():
 
 
 def test_llm_backend_error_gives_502(monkeypatch):
-    import groundedrag.llm as m
+    import citedanswer.llm as m
 
     def boom(*a, **k):
         raise m.httpx.ConnectError("down")
@@ -110,8 +110,8 @@ def test_evaluate_metrics():
 
 
 def test_extractive_answer_skips_near_miss_hits():
-    from groundedrag.chunking import Chunk
-    from groundedrag.store import Hit
+    from citedanswer.chunking import Chunk
+    from citedanswer.store import Hit
     top = Hit(Chunk("refunds", "refunds#0", "Refunds are issued within 5 business days.", 0), 1.0)
     near = Hit(Chunk("returns", "returns#0", "We do not refund digital goods.", 0), 0.4)
     answer = extractive_answer("refunds", [top, near])
@@ -178,7 +178,7 @@ def test_answer_keeps_document_order_within_one_hit():
 
 
 def test_one_topic_joined_by_and_is_not_split():
-    from groundedrag.llm import _question_parts
+    from citedanswer.llm import _question_parts
     for question in ["refunds and returns policy", "what are the refund and return rules?",
                      "R and D refund policy"]:
         assert len(_question_parts(question)) == 1, question
@@ -207,9 +207,29 @@ def test_three_part_question_keeps_all_three_parts():
 
 def test_below_band_hit_can_still_answer_when_it_matches_better():
     # documents the weighting: the band is a floor on a hit's weight, not a filter
-    from groundedrag.chunking import Chunk
-    from groundedrag.store import Hit
+    from citedanswer.chunking import Chunk
+    from citedanswer.store import Hit
     top = Hit(Chunk("refunds", "refunds#0", "Refunds are issued within 5 business days.", 0), 1.0)
     near = Hit(Chunk("returns", "returns#0", "We do not refund digital goods.", 0), 0.4)
     answer = extractive_answer("refunds digital goods", [top, near])
     assert "digital goods" in answer
+
+
+def test_pre_rename_env_names_still_configure_the_llm(monkeypatch):
+    from citedanswer.llm import LLM
+    for name in ("CITEDANSWER_LLM_BASE_URL", "CITEDANSWER_LLM_API_KEY", "CITEDANSWER_LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GROUNDEDRAG_LLM_BASE_URL", "https://example.test/v1")
+    monkeypatch.setenv("GROUNDEDRAG_LLM_API_KEY", "k")
+    monkeypatch.setenv("GROUNDEDRAG_LLM_MODEL", "m")
+    llm = LLM.from_env()
+    assert llm.enabled and llm.model == "m"
+
+
+def test_new_env_names_win_over_the_old_ones(monkeypatch):
+    from citedanswer.llm import LLM
+    monkeypatch.setenv("GROUNDEDRAG_LLM_MODEL", "old")
+    monkeypatch.setenv("CITEDANSWER_LLM_BASE_URL", "https://example.test/v1")
+    monkeypatch.setenv("CITEDANSWER_LLM_API_KEY", "k")
+    monkeypatch.setenv("CITEDANSWER_LLM_MODEL", "new")
+    assert LLM.from_env().model == "new"

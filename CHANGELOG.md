@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0 - 2026-12-10
+
+### Changed (breaking)
+
+- The package is renamed from `groundedrag` to `citedanswer`, distribution and
+  import alike, because PyPI already has an unrelated `groundedrag` (a RAG
+  citation verifier). `from groundedrag.api import create_app` becomes
+  `from citedanswer.api import create_app`; `python -m groundedrag.evaluate`
+  becomes `python -m citedanswer.evaluate`. The GitHub repository keeps its
+  name.
+- Environment variables are now `CITEDANSWER_LLM_BASE_URL`,
+  `CITEDANSWER_LLM_API_KEY` and `CITEDANSWER_LLM_MODEL`. The old
+  `GROUNDEDRAG_LLM_*` names still work as a fallback, so an existing deployment
+  keeps running.
+- The FastAPI app title is `citedanswer`.
+
+### Added
+
+- Packaging metadata: `[project.urls]` (repository, issues, changelog), Python
+  3.9 to 3.13 classifiers, and PEP 639 `license = "MIT"` with `license-files`
+  instead of the deprecated table. `requires-python` is `>=3.9`, and every
+  module carries `from __future__ import annotations`.
+- A test that the old `GROUNDEDRAG_LLM_*` names still configure the LLM.
+
 ## 0.2.0
 
 ### Changed (breaking, for code that embeds the app)

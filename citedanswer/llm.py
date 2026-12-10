@@ -1,4 +1,6 @@
 """Answer generation. Works with any OpenAI-compatible /chat/completions endpoint, or with no LLM at all."""
+from __future__ import annotations
+
 import os
 import re
 
@@ -146,6 +148,11 @@ def _question_parts(question: str) -> list:
     return parts or [set(tokenize(question))]
 
 
+def _env(name: str) -> "str | None":
+    """Read CITEDANSWER_<name>, falling back to the pre-rename GROUNDEDRAG_<name>."""
+    return os.getenv("CITEDANSWER_" + name) or os.getenv("GROUNDEDRAG_" + name)
+
+
 class LLM:
     def __init__(self, base_url: str | None, api_key: str | None, model: str | None, timeout: float = 60):
         self.base_url, self.api_key, self.model, self.timeout = base_url, api_key, model, timeout
@@ -153,9 +160,9 @@ class LLM:
     @classmethod
     def from_env(cls) -> "LLM":
         return cls(
-            os.getenv("GROUNDEDRAG_LLM_BASE_URL"),
-            os.getenv("GROUNDEDRAG_LLM_API_KEY"),
-            os.getenv("GROUNDEDRAG_LLM_MODEL"),
+            _env("LLM_BASE_URL"),
+            _env("LLM_API_KEY"),
+            _env("LLM_MODEL"),
         )
 
     @property

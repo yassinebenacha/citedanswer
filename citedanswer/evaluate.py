@@ -1,8 +1,10 @@
-"""Retrieval evaluation: python -m groundedrag.evaluate docs_dir questions.jsonl [-k 3]
+"""Retrieval evaluation: python -m citedanswer.evaluate docs_dir questions.jsonl [-k 3]
 
 questions.jsonl lines: {"question": "...", "doc": "expected_file.md"}
 Reports hit@k (is the expected document among the top-k retrieved chunks?) and MRR.
 """
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
