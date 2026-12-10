@@ -65,9 +65,9 @@ the value, since the meaning changed). See [CHANGELOG.md](CHANGELOG.md).
 
 - In-memory only: documents are lost on restart. No auth, no rate limiting. Put it behind a gateway before exposing it.
 - BM25 is lexical: it will miss paraphrases that share no words with the document. A light plural pass ("refund" matches "refunds") is applied, but it is not a stemmer. Embedding-based retrieval is the natural next step.
-- Relevance cutoff is relative: hits must score at least 30% of the query's top score (`min_rel_score` in `create_app`). BM25 scores scale with corpus size, so an absolute floor would refuse correct answers on tiny corpora. A query sharing no words with any chunk still scores 0 and is refused.
+- Relevance cutoff is relative: hits must score at least 30% of the query's top score (`min_rel_score` in `create_app`). BM25 scores scale with corpus size, so an absolute floor would refuse correct answers on tiny corpora. A query sharing no words with any chunk still scores 0 and is refused. The answer band (`answer_band`, default 0.6) is a separate knob: it weights a hit's sentences when the extractive answer is built, and does not remove hits from `sources`.
 - Index is rebuilt on every document change; fine for thousands of chunks, not millions.
-- Without an LLM the answer is extractive: it quotes the sentences that overlap the question, skipping hits that score below 60% of the best hit (those still appear in `sources`). Lexical overlap is not understanding, so read the cited passages.
+- Without an LLM the answer is extractive: it quotes the sentences that overlap the question, weighted by how rare each query term is and by how well its hit ranked. A two-part question ("how long do refunds take and is shipping free?") gets one sentence per part, so a part that ranks well below the other is still answered. Hits between the 30% relevance cutoff and the answer band still appear in `sources`; hits under the 30% cutoff are not returned at all. Lexical overlap is not understanding, so read the cited passages.
 - With an LLM, "cite your sources" is a prompt instruction. The model can still cite wrongly; the returned `sources` list is what was actually retrieved.
 
 ## Roadmap / good first issues

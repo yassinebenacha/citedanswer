@@ -16,13 +16,19 @@ class QueryIn(BaseModel):
     k: int = Field(default=4, ge=1, le=20)
 
 
-def create_app(store: Store | None = None, llm: LLM | None = None, min_rel_score: float = 0.3) -> FastAPI:
+def create_app(store: Store | None = None, llm: LLM | None = None,
+               min_rel_score: float = 0.3, answer_band: float = 0.6) -> FastAPI:
     """Build the app.
 
     min_rel_score keeps hits within this fraction of the query's top score.
     BM25 scores scale with corpus size, so a relative cutoff - not an absolute
     floor - is what separates "some relevance" from "no overlap": a query that
     shares no token with any chunk still scores 0 and is refused.
+
+    answer_band is the weight floor for a hit when the extractive answer picks
+    sentences: a hit below this fraction of the top score counts less, but a
+    multi-part question still gets its second part answered from it. It only
+    affects hits that already cleared min_rel_score.
     """
     app = FastAPI(title="groundedrag", version=__version__)
     store = store or Store()
@@ -50,7 +56,7 @@ def create_app(store: Store | None = None, llm: LLM | None = None, min_rel_score
         if not hits:
             return {"answer": NO_ANSWER, "grounded": False, "sources": []}
         try:
-            answer = llm.answer(q.question, hits)
+            answer = llm.answer(q.question, hits, min_rel=answer_band)
         except Exception as e:  # LLM down: degrade to extractive instead of failing
             raise HTTPException(502, f"LLM backend error: {type(e).__name__}") from e
         return {

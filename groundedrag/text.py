@@ -5,6 +5,10 @@ _TOKEN = re.compile(r"\w+", re.UNICODE)
 
 STOPWORDS = frozenset(
     "a an and are as at be by for from has have in is it its of on or that the to was were will with "
+    # light verbs and auxiliaries: "how long do refunds take" should match on
+    # "refund", not on "take"
+    "do does did done take takes taken make makes made get gets got give gives put "
+    "use uses used can could would should may might must "
     "le la les un une des du de et en est que qui dans pour sur au aux ce cette ou "
     "el los las y es por con para".split()
 )

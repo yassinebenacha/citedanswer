@@ -126,3 +126,45 @@ def test_extractive_answer_prefers_the_distinctive_term():
     hits = store.search("how long do refunds take", 3)
     answer = extractive_answer("how long do refunds take", hits)
     assert answer.startswith("Refunds are issued")   # not the shipping sentence
+
+
+def _three_doc_store():
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days.")
+    store.add("shipping", "Shipping takes 5 business days for orders placed before noon.")
+    store.add("freeship", "Shipping is free above 500 DH.")
+    return store
+
+
+def test_two_part_question_answers_both_parts():
+    store = _three_doc_store()
+    question = "How long do refunds take and is shipping free?"
+    hits = store.search(question, 4)
+    answer = extractive_answer(question, hits)
+    assert "Refunds are issued within 5 business days." in answer
+    assert "free above 500 DH" in answer
+
+
+def test_two_part_question_through_the_api():
+    store = _three_doc_store()
+    c = TestClient(create_app(store, LLM(None, None, None)))
+    r = c.post("/query", json={"question": "How long do refunds take and is shipping free?"}).json()
+    assert r["grounded"]
+    assert "Refunds are issued" in r["answer"] and "free above 500 DH" in r["answer"]
+
+
+def test_answer_band_is_exposed_by_create_app():
+    seen = {}
+
+    class RecordingLLM:
+        enabled = False
+
+        def answer(self, question, hits, min_rel=0.6):
+            seen["min_rel"] = min_rel
+            return "answer"
+
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days.")
+    c = TestClient(create_app(store, RecordingLLM(), answer_band=0.9))
+    c.post("/query", json={"question": "refunds"})
+    assert seen["min_rel"] == 0.9
