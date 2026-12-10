@@ -20,10 +20,17 @@
 - `tokenize` applies a light plural pass, so "refund" matches "refunds" in both
   the index and the query. It is not a stemmer.
 
+- The extractive (no-LLM) answer is no longer built from a near-miss document:
+  a hit scoring below 60% of the best hit still appears in `sources` but is
+  skipped when the answer sentences are chosen, and query terms are weighted by
+  how rare they are across the retrieved hits, so a term only one document uses
+  counts more than one every document repeats.
+
 ### Tests
 
-- 12 tests (was 10): single-document corpus answers, singular query against a
-  plural document.
+- 14 tests (was 10): single-document corpus answers, singular query against a
+  plural document, near-miss hit kept out of the answer, distinctive term
+  ranking.
 
 ## 0.1.0
 

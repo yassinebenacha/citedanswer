@@ -20,14 +20,32 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
     return f"Context:\n{ctx}\n\nQuestion: {question}"
 
 
-def extractive_answer(question: str, hits: list[Hit], max_sentences: int = 2) -> str:
-    """No-LLM fallback: return the sentences that best overlap the question, tagged with their source."""
+def extractive_answer(question: str, hits: list[Hit], max_sentences: int = 2,
+                      min_rel: float = 0.6) -> str:
+    """No-LLM fallback: the sentences that best overlap the question, tagged with their source.
+
+    Two guards keep a near-miss document from answering:
+    - a hit scoring below `min_rel` of the best hit is skipped for the answer.
+      It still appears in `sources`, so the reader sees the context, but the
+      answer is not built from it.
+    - overlap is weighted by how rare each query term is across the retrieved
+      hits, so a term only one document uses counts more than one every
+      document repeats.
+    """
     q = set(tokenize(question))
+    if not q or not hits:
+        return NO_ANSWER
+    top = max(h.score for h in hits) or 1.0
+    hit_tokens = [set(tokenize(h.chunk.text)) for h in hits]
+    df = {t: sum(1 for toks in hit_tokens if t in toks) for t in q}
     cands = []
     for n, h in enumerate(hits, 1):
+        if h.score < min_rel * top:
+            continue
         for s in split_sentences(h.chunk.text):
-            overlap = len(q & set(tokenize(s)))
-            if overlap:
+            matched = q & set(tokenize(s))
+            if matched:
+                overlap = sum(1.0 / max(1, df[t]) for t in matched)
                 cands.append((overlap, -n, s, n))
     if not cands:
         return NO_ANSWER

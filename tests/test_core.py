@@ -107,3 +107,22 @@ def test_evaluate_metrics():
                             {"question": "refunds days", "doc": "refunds"},
                             {"question": "free shipping", "doc": "refunds"}], k=1)
     assert r["hit@1"] == pytest.approx(2 / 3)
+
+
+def test_extractive_answer_skips_near_miss_hits():
+    from groundedrag.chunking import Chunk
+    from groundedrag.store import Hit
+    top = Hit(Chunk("refunds", "refunds#0", "Refunds are issued within 5 business days.", 0), 1.0)
+    near = Hit(Chunk("returns", "returns#0", "We do not refund digital goods.", 0), 0.4)
+    answer = extractive_answer("refunds", [top, near])
+    assert answer.startswith("Refunds are issued")
+    assert "[2]" not in answer          # the near-miss is not used for the answer
+
+
+def test_extractive_answer_prefers_the_distinctive_term():
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days.")
+    store.add("shipping", "Shipping takes 5 business days for orders placed before noon.")
+    hits = store.search("how long do refunds take", 3)
+    answer = extractive_answer("how long do refunds take", hits)
+    assert answer.startswith("Refunds are issued")   # not the shipping sentence
