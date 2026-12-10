@@ -25,19 +25,22 @@ def extractive_answer(question: str, hits: list[Hit], max_sentences: int = 2,
                       min_rel: float = 0.6) -> str:
     """No-LLM fallback: the sentences that best overlap the question, tagged with their source.
 
-    Sentences are chosen for coverage, not just for rank:
+    How sentences are chosen:
 
     - overlap is weighted by how rare a query term is across the retrieved hits,
       so a term only one document uses counts more than one every document
       repeats;
-    - a hit's weight is its score relative to the best hit, floored at
-      `min_rel`. A weaker hit cannot dominate, but it is not thrown away either:
-      a multi-part question ("how long do refunds take and is shipping free?")
-      still gets the second part answered from a hit that ranks well below the
-      first;
-    - each sentence is picked only if it covers a query term no earlier
-      sentence covered, so a near-miss document that merely repeats the same
-      words does not get quoted.
+    - a hit's weight is `max(min_rel, score / best_score)`. That is a weight,
+      not a filter: a hit ranking far below the best one can still answer when
+      the question matches it better, it just cannot win on volume alone;
+    - for one question, sentences come from the best hit first, in the order
+      they appear in that document, then from other hits only when they cover a
+      term nothing chosen so far covered, so a near-miss document that repeats
+      the same words is not quoted;
+    - a multi-part question ("how long do refunds take and is shipping free?")
+      gets one sentence per part, in the order the parts were asked, and the
+      sentence budget grows to at least the number of parts so a third part is
+      not dropped.
     """
     q = set(tokenize(question))
     if not q or not hits:
@@ -46,65 +49,99 @@ def extractive_answer(question: str, hits: list[Hit], max_sentences: int = 2,
     hit_tokens = [set(tokenize(h.chunk.text)) for h in hits]
     df = {t: sum(1 for toks in hit_tokens if t in toks) for t in q}
 
-    def weight(h: Hit) -> float:
-        return max(min_rel, h.score / top)
-
-    # (score, sentence, citation number, matched terms), one entry per sentence.
+    # one entry per sentence that shares a term with the question
     cands = []
     for n, h in enumerate(hits, 1):
-        for s in split_sentences(h.chunk.text):
+        for pos, s in enumerate(split_sentences(h.chunk.text)):
             st = set(tokenize(s))
             if st & q:
-                cands.append((h, n, s, st))
+                cands.append((h, n, pos, s, st))
     if not cands:
         return NO_ANSWER
 
     def score(h: Hit, matched: set) -> float:
-        return weight(h) * sum(1.0 / max(1, df[t]) for t in matched)
+        weight = max(min_rel, h.score / top)
+        return weight * sum(1.0 / max(1, df[t]) for t in matched)
 
     parts = _question_parts(question)
+    # (part index, citation number, sentence position in its document, text)
     chosen: list = []
-    used: set = set()
     if len(parts) > 1:
-        # A multi-part question gets one sentence per part, so "how long do
-        # refunds take and is shipping free?" answers both halves even when one
-        # half ranks well below the other.
-        for part in parts:
+        limit = max(max_sentences, len(parts))
+        used: set = set()
+        for pi, part in enumerate(parts):
             best = None
-            for h, n, s, st in cands:
+            for h, n, pos, s, st in cands:
                 matched = st & part
-                if not matched or (n, s) in used:
+                if not matched or (n, pos) in used:
                     continue
                 sc = score(h, matched)
                 if best is None or sc > best[0]:
-                    best = (sc, n, s)
-            if best is not None and len(chosen) < max_sentences:
-                chosen.append((best[1], best[2]))
+                    best = (sc, n, pos, s)
+            if best is not None and len(chosen) < limit:
+                chosen.append((pi, best[1], best[2], best[3]))
                 used.add((best[1], best[2]))
     else:
-        # One question: take the best sentence, then only sentences that cover a
-        # term nothing chosen so far covered, so a near-miss document that
-        # repeats the same words is not quoted.
         ranked = sorted(
-            ((score(h, st & q), -n, n, s, st & q) for h, n, s, st in cands),
+            ((score(h, st & q), -n, pos, n, s, st & q) for h, n, pos, s, st in cands),
             reverse=True,
         )
+        best_n = ranked[0][3]
         covered: set = set()
-        for _sc, _neg_n, n, s, matched in ranked:
+        # the best hit's sentences first, in document order
+        for _sc, _neg_n, pos, n, s, matched in sorted(
+            (r for r in ranked if r[3] == best_n), key=lambda r: r[2]
+        ):
             if len(chosen) >= max_sentences:
                 break
-            if matched - covered:
-                chosen.append((n, s))
-                covered |= matched
+            chosen.append((0, n, pos, s))
+            covered |= matched
+        # then other hits, only when they add something new
+        for _sc, _neg_n, pos, n, s, matched in ranked:
+            if len(chosen) >= max_sentences:
+                break
+            if n == best_n or not matched - covered:
+                continue
+            chosen.append((0, n, pos, s))
+            covered |= matched
     if not chosen:
         return NO_ANSWER
-    chosen.sort()  # read in document order: [1] before [2]
-    return " ".join(f"{s} [{n}]" for n, s in chosen)
+    chosen.sort(key=lambda c: (c[0], c[1], c[2]))  # question order, then document order
+    return " ".join(f"{s} [{n}]" for _pi, n, _pos, s in chosen)
+
+
+# words that make a stretch of text read as a clause rather than a noun phrase
+_CLAUSE_MARKERS = frozenset(
+    "is are was were do does did can could will would should may might must "
+    "has have had how what when where why who which".split()
+)
+
+
+def _looks_like_clause(text: str) -> bool:
+    words = set(re.findall(r"[a-z0-9']+", text.lower()))
+    return bool(words & _CLAUSE_MARKERS) or len(words) >= 4
 
 
 def _question_parts(question: str) -> list:
-    """Split a question into its parts on "and", ";" and "?"."""
-    parts = [set(tokenize(p)) for p in re.split(r"\band\b|;|\?", question, flags=re.I)]
+    """Split a question into its parts.
+
+    "?" and ";" always split. " and " splits only when both sides read as
+    clauses, so "how long do refunds take and is shipping free?" becomes two
+    parts while "refunds and returns policy" and "what are the refund and
+    return rules?" stay one question.
+    """
+    out: list = []
+    for chunk in re.split(r"[?;]", question):
+        if not chunk.strip():
+            continue
+        for pattern in (r",\s*|\s+and\s+", r"\s+and\s+"):
+            bits = [b for b in re.split(pattern, chunk, flags=re.I) if b.strip()]
+            if len(bits) > 1 and all(_looks_like_clause(b) for b in bits):
+                out.extend(bits)
+                break
+        else:
+            out.append(chunk)
+    parts = [set(tokenize(p)) for p in out]
     parts = [p for p in parts if p]
     return parts or [set(tokenize(question))]
 

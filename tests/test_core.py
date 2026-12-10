@@ -168,3 +168,48 @@ def test_answer_band_is_exposed_by_create_app():
     c = TestClient(create_app(store, RecordingLLM(), answer_band=0.9))
     c.post("/query", json={"question": "refunds"})
     assert seen["min_rel"] == 0.9
+
+
+def test_answer_keeps_document_order_within_one_hit():
+    store = Store()
+    store.add("shipping", "International shipping is not available yet. Orders above 500 DH ship free.")
+    answer = extractive_answer("Is shipping free?", store.search("Is shipping free?", 3))
+    assert answer == "International shipping is not available yet. [1] Orders above 500 DH ship free. [1]"
+
+
+def test_one_topic_joined_by_and_is_not_split():
+    from groundedrag.llm import _question_parts
+    for question in ["refunds and returns policy", "what are the refund and return rules?",
+                     "R and D refund policy"]:
+        assert len(_question_parts(question)) == 1, question
+
+
+def test_second_sentence_from_the_same_hit_is_kept():
+    store = Store()
+    store.add("refunds", "You can ask for a refund within 30 days. Refunds are issued within 5 business days.")
+    answer = extractive_answer("How long do I have to ask for a refund?",
+                               store.search("How long do I have to ask for a refund?", 3))
+    assert "within 30 days" in answer and "5 business days" in answer
+
+
+def test_three_part_question_keeps_all_three_parts():
+    store = Store()
+    store.add("refunds", "Refunds are issued within 5 business days.")
+    store.add("shipping", "Shipping takes 5 business days for orders placed before noon.")
+    store.add("freeship", "Shipping is free above 500 DH.")
+    store.add("hours", "Our support desk answers Monday to Friday.")
+    question = "How long do refunds take, is shipping free, and what are your support hours?"
+    answer = extractive_answer(question, store.search(question, 4))
+    assert "Refunds are issued" in answer
+    assert "free above 500 DH" in answer
+    assert "Monday to Friday" in answer
+
+
+def test_below_band_hit_can_still_answer_when_it_matches_better():
+    # documents the weighting: the band is a floor on a hit's weight, not a filter
+    from groundedrag.chunking import Chunk
+    from groundedrag.store import Hit
+    top = Hit(Chunk("refunds", "refunds#0", "Refunds are issued within 5 business days.", 0), 1.0)
+    near = Hit(Chunk("returns", "returns#0", "We do not refund digital goods.", 0), 0.4)
+    answer = extractive_answer("refunds digital goods", [top, near])
+    assert "digital goods" in answer
