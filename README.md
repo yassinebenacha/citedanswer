@@ -24,15 +24,15 @@ Many small teams (shops, clinics, NGOs) want a "chat with our docs" endpoint but
 pip install citedanswer
 ```
 
-The distribution and the import are both `citedanswer`. The git repository is
-still named `groundedrag`: the project was renamed because PyPI already has an
-unrelated `groundedrag`.
+The distribution, the import and the repository are all `citedanswer`. The old
+name is gone because PyPI already had an unrelated `groundedrag` (a RAG
+citation verifier).
 
 ## Quick start
 
 ```bash
-git clone https://github.com/yassinebenacha/groundedrag
-cd groundedrag
+git clone https://github.com/yassinebenacha/citedanswer
+cd citedanswer
 pip install -e ".[dev]"
 pytest -q
 uvicorn citedanswer.api:app --reload
@@ -86,8 +86,8 @@ from citedanswer.api import create_app   # now
 ```
 
 `GROUNDEDRAG_LLM_*` environment variables keep working as a fallback;
-`CITEDANSWER_LLM_*` is the new name. The GitHub repository is still called
-`groundedrag` for now.
+`CITEDANSWER_LLM_*` is the new name. The GitHub repository was renamed too, and
+the old URL redirects.
 
 ## Upgrading from 0.1.0
 

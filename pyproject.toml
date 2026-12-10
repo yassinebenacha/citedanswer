@@ -30,9 +30,9 @@ dependencies = ["fastapi>=0.100", "httpx>=0.24", "uvicorn>=0.23"]
 dev = ["pytest"]
 
 [project.urls]
-Repository = "https://github.com/yassinebenacha/groundedrag"
-Issues = "https://github.com/yassinebenacha/groundedrag/issues"
-Changelog = "https://github.com/yassinebenacha/groundedrag/blob/main/CHANGELOG.md"
+Repository = "https://github.com/yassinebenacha/citedanswer"
+Issues = "https://github.com/yassinebenacha/citedanswer/issues"
+Changelog = "https://github.com/yassinebenacha/citedanswer/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 packages = ["citedanswer"]

@@ -8,8 +8,8 @@
   import alike, because PyPI already has an unrelated `groundedrag` (a RAG
   citation verifier). `from groundedrag.api import create_app` becomes
   `from citedanswer.api import create_app`; `python -m groundedrag.evaluate`
-  becomes `python -m citedanswer.evaluate`. The GitHub repository keeps its
-  name.
+  becomes `python -m citedanswer.evaluate`. The GitHub repository was renamed
+  from `groundedrag` to `citedanswer` as well; old URLs redirect.
 - Environment variables are now `CITEDANSWER_LLM_BASE_URL`,
   `CITEDANSWER_LLM_API_KEY` and `CITEDANSWER_LLM_MODEL`. The old
   `GROUNDEDRAG_LLM_*` names still work as a fallback, so an existing deployment
