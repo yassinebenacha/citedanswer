@@ -27,7 +27,7 @@ classifiers = [
 dependencies = ["fastapi>=0.100", "httpx>=0.24", "uvicorn>=0.23"]
 
 [project.optional-dependencies]
-dev = ["pytest"]
+dev = ["pytest", "pytest-cov"]
 
 [project.urls]
 Repository = "https://github.com/yassinebenacha/citedanswer"

@@ -1,0 +1,53 @@
+name: Bug report
+description: Something in citedanswer does not work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A small example that reproduces the problem is the fastest way to a fix.
+        Never paste an API key here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest documents, question and code or curl commands that show the problem.
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or traceback
+      description: The response body or the full error message.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: citedanswer version
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version and OS
+      placeholder: "Python 3.12 on Ubuntu 24.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: llm
+    attributes:
+      label: Answer mode
+      options:
+        - Extractive (no LLM configured)
+        - With an OpenAI-compatible LLM
+    validations:
+      required: true
