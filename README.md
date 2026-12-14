@@ -1,5 +1,10 @@
 # citedanswer
 
+[![tests](https://github.com/yassinebenacha/citedanswer/actions/workflows/ci.yml/badge.svg)](https://github.com/yassinebenacha/citedanswer/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/citedanswer)](https://pypi.org/project/citedanswer/)
+[![Python versions](https://img.shields.io/pypi/pyversions/citedanswer)](https://pypi.org/project/citedanswer/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A small FastAPI service that answers questions **only from documents you give it** and cites the passages it used. If the answer is not in the documents, it says so instead of guessing.
 
 It is deliberately simple: pure-Python BM25 retrieval, in-memory store, no vector database, no GPU, no API key required. Plug in any OpenAI-compatible LLM endpoint when you want fluent answers; without one it falls back to an extractive answer (the best matching sentences, tagged with their source).
@@ -113,6 +118,10 @@ the value, since the meaning changed). See [CHANGELOG.md](CHANGELOG.md).
 - Streaming answers
 - More stopword lists and a Darija/Arabic tokenizer
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up, run the tests and open a PR.
+
 ## License
 
-MIT. Contributions welcome, see issues.
+MIT, see [LICENSE](LICENSE).
