@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from .llm import LLM
-from .pipeline import run_query
+from .pipeline import LLMBackendError, run_query
 from .store import Store
 
 
@@ -102,8 +102,8 @@ def create_app(store: Store | None = None, llm: LLM | None = None,
         try:
             result = run_query(store, llm, q.question, q.k, min_rel_score=min_rel_score,
                                answer_band=answer_band, min_coverage=min_coverage)
-        except Exception as e:  # backend unreachable or malformed reply: fail loudly, never guess
-            raise HTTPException(502, f"LLM backend error: {type(e).__name__}") from e
+        except LLMBackendError as e:  # unreachable or malformed reply: fail loudly, never guess
+            raise HTTPException(502, f"LLM backend error: {e.kind}") from e
         return result.to_dict()
 
     return app

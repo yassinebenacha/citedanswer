@@ -24,15 +24,23 @@ pytest -q --cov=citedanswer --cov-report=term-missing
 ```
 
 CI runs the same tests with coverage on Python 3.9, 3.10, 3.11, 3.12 and 3.13,
-so please keep code compatible with 3.9 (every module starts with
-`from __future__ import annotations`).
+once more on 3.9 with the oldest dependency versions `pyproject.toml` allows, and
+builds and queries the Docker image. Please keep code compatible with 3.9: every
+module starts with `from __future__ import annotations`, and pydantic models use
+`Optional[...]`/`List[...]` rather than `X | None`.
 
-If your change touches retrieval or ranking, also run the evaluation and say
-in the PR whether the numbers moved:
+If your change touches retrieval, ranking, answering or refusals, run the
+evaluation before and after and paste both outputs in the PR:
 
 ```bash
-python -m citedanswer.evaluate examples/docs examples/questions.jsonl -k 1
+python -m citedanswer.evaluate examples/docs examples/eval.jsonl -k 3 --answers
+python -m citedanswer.evaluate examples/docs examples/eval.jsonl --answers --details   # per question
 ```
+
+`tests/test_evaluate.py` pins the numbers quoted in the README's "Measure"
+section. If your change moves them, update that table and the test together and
+explain why; a lower correct-refusal rate needs a very good reason. Never weaken
+the citation check (`citedanswer/grounding.py`) to make more questions answer.
 
 To try the API by hand:
 
@@ -47,7 +55,8 @@ uvicorn citedanswer.api:app --reload
 2. Create a branch from `main`.
 3. Add or update tests in `tests/` for the behaviour you change.
 4. Update `README.md` if the behaviour or the public API changes, and add a line
-   under a new "Unreleased" heading in `CHANGELOG.md`.
+   under the "Unreleased" heading at the top of `CHANGELOG.md` (create one if the
+   top entry is already released).
 5. Open a pull request and fill in the template.
 
 ## What fits the project

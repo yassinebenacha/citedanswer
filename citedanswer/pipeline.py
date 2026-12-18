@@ -11,6 +11,14 @@ from .store import Hit, Store
 log = logging.getLogger("citedanswer")
 
 
+class LLMBackendError(RuntimeError):
+    """The answer backend failed: unreachable, an HTTP error, or a reply without text."""
+
+    def __init__(self, original: BaseException):
+        super().__init__(type(original).__name__)
+        self.kind = type(original).__name__  # safe to show: no URL, key or body
+
+
 @dataclass(frozen=True)
 class QueryResult:
     answer: str
@@ -44,8 +52,8 @@ def run_query(store: Store, llm, question: str, k: int = 4,
     grounded=False; the retrieved sources are still returned, none marked cited.
     It is never swapped for a different answer. With min_coverage > 0, a question
     whose terms are mostly absent from the retrieved passages is refused before
-    any answer is generated (reason "low_coverage"). Exceptions raised by the LLM
-    backend propagate; the API turns them into 502.
+    any answer is generated (reason "low_coverage"). A failure of the answer
+    backend raises LLMBackendError, which the API turns into 502.
     """
     all_hits = store.search(question, k)
     top = all_hits[0].score if all_hits else 0.0
@@ -54,7 +62,10 @@ def run_query(store: Store, llm, question: str, k: int = 4,
         return QueryResult(NO_ANSWER, False, [], frozenset(), "no_relevant_passages")
     if min_coverage > 0 and question_coverage(question, hits) < min_coverage:
         return QueryResult(NO_ANSWER, False, hits, frozenset(), "low_coverage")
-    answer = llm.answer(question, hits, min_rel=answer_band)
+    try:
+        answer = llm.answer(question, hits, min_rel=answer_band)
+    except Exception as e:
+        raise LLMBackendError(e) from e
     verdict = check_answer(answer, hits)
     if verdict.grounded:
         return QueryResult(answer.strip(), True, hits, verdict.cited)

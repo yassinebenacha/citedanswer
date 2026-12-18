@@ -57,6 +57,10 @@ def evaluate(store: Store, items: list[dict], k: int = 3) -> dict:
     return {"n": len(items), f"hit@{k}": hits_at_k / n, "mrr": rr / n}
 
 
+# refusals that happen before there is an answer to check
+_NOT_PRODUCED = ("no_relevant_passages", "low_coverage", "declined", "empty_answer")
+
+
 def _rate(num: int, den: int):
     return round(num / den, 3) if den else None
 
@@ -65,7 +69,7 @@ def evaluate_answers(store: Store, items: list[dict], llm=None, details: bool = 
                      **settings) -> dict:
     """Answer metrics, from the same pipeline the API runs. `settings` go to run_query."""
     from .llm import LLM
-    from .pipeline import run_query
+    from .pipeline import LLMBackendError, run_query
 
     llm = llm or LLM.from_env()
     answerable = [it for it in items if _answerable(it)]
@@ -77,15 +81,15 @@ def evaluate_answers(store: Store, items: list[dict], llm=None, details: bool = 
     for it in items:
         try:
             res = run_query(store, llm, it["question"], **settings)
-        except Exception as e:  # an unreachable LLM is an error, not a refusal
+        except LLMBackendError as e:  # an unreachable LLM is an error, not a refusal
             errors += 1
-            records.append({"question": it["question"], "error": type(e).__name__})
+            records.append({"question": it["question"], "error": e.kind})
             continue
-        if res.reason not in (None, "no_relevant_passages", "declined", "low_coverage"):
-            rejected += 1
-            reasons[res.reason] += 1
-        if res.reason not in ("no_relevant_passages", "declined", "low_coverage"):
+        if res.reason not in _NOT_PRODUCED:
             produced += 1
+            if res.reason is not None:
+                rejected += 1
+                reasons[res.reason] += 1
         cited_docs = [res.hits[n - 1].chunk.doc_id for n in sorted(res.cited)]
         expected = _expected(it)
         ok = None

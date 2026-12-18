@@ -4,8 +4,8 @@
 
 ## How it was tested
 
-<!-- The tests you added or ran. If you touched retrieval or ranking, paste the
-`python -m citedanswer.evaluate examples/docs examples/questions.jsonl -k 1` output before and after. -->
+<!-- The tests you added or ran. If you touched retrieval, ranking, answering or refusals, paste the
+`python -m citedanswer.evaluate examples/docs examples/eval.jsonl -k 3 --answers` output before and after. -->
 
 ## Checklist
 

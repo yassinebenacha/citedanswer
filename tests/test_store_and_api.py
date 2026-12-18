@@ -100,6 +100,23 @@ def test_adding_a_document_only_tokenizes_that_document(monkeypatch):
     assert seen == ["A brand new policy about returns."]
 
 
+def test_the_incremental_index_equals_one_built_from_scratch():
+    s = Store(chunk_size=12, overlap=4)
+    s.add("a", "Refunds are issued within 5 business days. Digital goods are not refundable.")
+    s.add("b", "Shipping is free above 500 DH. Standard shipping takes 2 to 4 days.")
+    s.add("c", "Support answers Monday to Friday. Refunds and returns go through support.")
+    s.add("a", "Refunds take 10 business days now.")          # replace
+    s.remove("b")
+    s.add("d", "Returns are accepted within 30 days. Refunds follow returns.")
+    chunks, index = s._snapshot
+    fresh = BM25([c.text for c in chunks])
+    assert index.idf == fresh.idf and index.lens == fresh.lens and index.avgdl == fresh.avgdl
+    for q in ["refunds", "returns within 30 days", "support monday", "shipping"]:
+        assert index.scores(q) == fresh.scores(q)
+    s.remove("a"), s.remove("c"), s.remove("d")
+    assert s._snapshot == ((), None) and not s._df
+
+
 # --- input limits and API details (audit B7, B8) -------------------------------------
 
 def test_question_and_document_limits_are_enforced():
@@ -151,6 +168,27 @@ def test_openapi_documents_the_response_shape():
     schema = _client().get("/openapi.json").json()["components"]["schemas"]
     assert set(schema["SourceOut"]["properties"]) == {"n", "chunk_id", "doc_id", "score", "text", "cited"}
     assert set(schema["QueryOut"]["properties"]) == {"answer", "grounded", "sources"}
+
+
+def test_only_llm_failures_are_reported_as_502(monkeypatch):
+    import citedanswer.llm as llm_module
+
+    store = Store()
+    store.add("shipping", "Shipping is free above 500 DH.")
+
+    def down(*a, **k):
+        raise llm_module.httpx.ConnectError("down")
+
+    monkeypatch.setattr(llm_module.httpx, "post", down)
+    c = TestClient(create_app(store, LLM("http://llm.test/v1", None, "m")), raise_server_exceptions=False)
+    r = c.post("/query", json={"question": "Is shipping free?"})
+    assert r.status_code == 502 and r.json() == {"detail": "LLM backend error: ConnectError"}
+
+    def broken_search(self, query, k=4):
+        raise KeyError("a bug in retrieval")
+
+    monkeypatch.setattr(Store, "search", broken_search)
+    assert c.post("/query", json={"question": "Is shipping free?"}).status_code == 500
 
 
 @pytest.mark.parametrize("path", ["/documents/nope", "/documents/a/b"])

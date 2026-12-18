@@ -16,8 +16,10 @@ jobs:
           - python-version: "3.9"
             os: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
@@ -32,3 +34,49 @@ jobs:
             coverage report
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  minimum-dependencies:
+    # the oldest versions pyproject.toml allows, on the oldest supported Python
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.9"
+      - run: |
+          python -m pip install --upgrade pip
+          pip install "fastapi==0.100.*" "httpx==0.24.*" "uvicorn==0.23.*" pytest
+          pip install --no-deps -e .
+          pip check
+      - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - run: docker build -t citedanswer:ci .
+      - name: Start the container and wait for its health check
+        run: |
+          docker run -d --name citedanswer -p 8000:8000 citedanswer:ci
+          for _ in $(seq 1 45); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' citedanswer)" = healthy ] && break
+            sleep 2
+          done
+          docker inspect --format '{{.State.Health.Status}}' citedanswer | grep -qx healthy
+      - name: Add a document, query it, check the user
+        run: |
+          curl -fsS -X POST localhost:8000/documents -H 'content-type: application/json' \
+            -d '{"id":"shipping","text":"Orders above 500 DH ship free."}'
+          curl -fsS -X POST localhost:8000/query -H 'content-type: application/json' \
+            -d '{"question":"Is shipping free?"}' \
+            | python3 -c "import json, sys; r = json.load(sys.stdin); assert r['grounded'] and r['sources'][0]['cited'], r"
+          curl -fsS -X POST localhost:8000/query -H 'content-type: application/json' \
+            -d '{"question":"What is the capital of Peru?"}' \
+            | python3 -c "import json, sys; r = json.load(sys.stdin); assert not r['grounded'], r"
+          test "$(docker exec citedanswer id -u)" = 10001
+      - if: always()
+        run: docker logs citedanswer || true
