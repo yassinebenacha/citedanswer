@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from typing import Iterable
 
 from .text import tokenize
 
@@ -10,10 +11,20 @@ class BM25:
     """Okapi BM25 over a list of strings. Rebuilt from scratch on change; fine for thousands of chunks."""
 
     def __init__(self, texts: list[str], k1: float = 1.5, b: float = 0.75):
+        self._build([Counter(tokenize(t)) for t in texts], k1, b)
+
+    @classmethod
+    def from_term_freqs(cls, tfs: Iterable[Counter], k1: float = 1.5, b: float = 0.75) -> "BM25":
+        """Build from per-text term counts that were already tokenized."""
+        index = cls.__new__(cls)
+        index._build(list(tfs), k1, b)
+        return index
+
+    def _build(self, tfs: list, k1: float, b: float) -> None:
         self.k1, self.b = k1, b
-        self.tfs = [Counter(tokenize(t)) for t in texts]
+        self.tfs = tfs
         self.lens = [sum(tf.values()) for tf in self.tfs]
-        self.n = len(texts)
+        self.n = len(self.tfs)
         self.avgdl = (sum(self.lens) / self.n) if self.n else 0.0
         df: Counter = Counter()
         for tf in self.tfs:

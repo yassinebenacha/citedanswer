@@ -1,0 +1,36 @@
+{"question": "How long do I have to ask for a refund?", "doc": "refunds.md", "expect": ["30 days"]}
+{"question": "When will my refund arrive?", "doc": "refunds.md", "expect": ["5 business days"]}
+{"question": "Can I get a refund for a downloaded e-book?", "doc": "refunds.md", "expect": ["not refundable"]}
+{"question": "Is shipping free?", "doc": "shipping.md", "expect": ["500 DH"]}
+{"question": "How much does standard shipping cost?", "doc": "shipping.md", "expect": ["30 DH"]}
+{"question": "How many days does delivery take in Morocco?", "doc": "shipping.md", "expect": ["2 to 4 days"]}
+{"question": "Do you ship internationally?", "doc": "shipping.md", "expect": ["not available"]}
+{"question": "How will I receive my tracking number?", "doc": "shipping.md", "expect": ["WhatsApp"]}
+{"question": "When can I contact support?", "doc": "support.md", "expect": ["Monday to Friday"]}
+{"question": "What are your opening hours?", "doc": "support.md", "expect": ["9:00 to 18:00"]}
+{"question": "Is support available on weekends?", "doc": "support.md", "expect": ["Monday to Friday"]}
+{"question": "What happens if I message support at night?", "doc": "support.md", "expect": ["next business day"]}
+{"question": "How do I report an urgent problem with my order?", "doc": "support.md", "expect": ["phone"]}
+{"question": "Who pays for return shipping?", "doc": "returns.md", "expect": ["return shipping cost"]}
+{"question": "Can I get a refund for an item bought on sale?", "doc": "returns.md", "expect": ["not refunded"]}
+{"question": "How do I start a return?", "doc": "returns.md", "expect": ["order number"]}
+{"question": "Which payment methods do you accept?", "doc": "payments.md", "expect": ["Visa"]}
+{"question": "Is there an extra fee for cash on delivery?", "doc": "payments.md", "expect": ["10 DH"]}
+{"question": "Do you keep my card number?", "doc": "payments.md", "expect": ["never store card numbers"]}
+{"question": "Quelle est la durée de la garantie ?", "doc": "garantie.md", "expect": ["un an"]}
+{"question": "La garantie couvre-t-elle les dégâts des eaux ?", "doc": "garantie.md", "expect": ["ne couvre pas"]}
+{"question": "How long is the warranty?", "doc": "garantie.md", "expect": ["un an"]}
+{"question": "How long do refunds take and is shipping free?", "doc": ["refunds.md", "shipping.md"], "expect": ["5 business days", "500 DH"]}
+{"question": "What is the capital of Peru?", "answerable": false}
+{"question": "Do you ship to the moon?", "answerable": false}
+{"question": "What is the CEO's phone number?", "answerable": false}
+{"question": "Do you accept bitcoin?", "answerable": false}
+{"question": "Do you offer gift wrapping?", "answerable": false}
+{"question": "What is your company's street address?", "answerable": false}
+{"question": "Can I pay in monthly installments?", "answerable": false}
+{"question": "How do I reset my account password?", "answerable": false}
+{"question": "Is there a loyalty program?", "answerable": false}
+{"question": "Do you sell refurbished phones?", "answerable": false}
+{"question": "Quel est le numéro de téléphone du directeur ?", "answerable": false}
+{"question": "What is the return policy for perishable food?", "answerable": false}
+{"question": "How much does express shipping cost?", "answerable": false}
